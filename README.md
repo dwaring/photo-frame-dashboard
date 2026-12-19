@@ -179,3 +179,8 @@ trusting it, and remember that a past approval is not permission for a new write
 `backups/`, `diagnostics/`, `log/`, loader query output and machine-local settings are excluded by
 `.gitignore`. They hold full flash dumps, decompiled vendor code, signing keys, and the unit's
 identifiers. Do not commit them, and do not publish dumps or vendor APKs.
+
+
+Family Credits is being added as a **Credits** screen inside this dashboard.
+Children use profile buttons; only parent setup and recovery use account sign-in.
+See [Family Credits setup and current status](dashboard/family-credits/README.md).

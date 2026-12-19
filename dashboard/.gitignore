@@ -7,3 +7,7 @@ config/local.json
 .env.*
 !.env.example
 public/personal/
+
+# Local test output, traces and synthetic screenshots.
+/test-results/
+/playwright-report/

@@ -1,5 +1,5 @@
 #!/bin/zsh
-export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
+export PATH="/opt/homebrew/opt/node@24/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
 cd "${0:A:h}/dashboard" || exit 1
 if [[ ! -d node_modules ]]; then
   npm ci || exit 1

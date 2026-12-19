@@ -1,0 +1,11 @@
+# Hosted-first setup. CLI 3 pushes only declared settings.
+# Do not apply this file until the owner approves the configuration diff.
+project_id = "dashboard"
+
+[auth]
+# Invisible identity for a parent-paired dashboard, not child email accounts.
+# Unpaired identities have no household access.
+enable_anonymous_sign_ins = true
+# Parent confirmation and recovery links for local review. Keep hosted origins
+# in this allow-list when the web deployment is approved; do not use wildcards.
+additional_redirect_urls = ["http://127.0.0.1:5173/family-credits/", "http://127.0.0.1:5190/family-credits/", "http://localhost:5173/family-credits/"]

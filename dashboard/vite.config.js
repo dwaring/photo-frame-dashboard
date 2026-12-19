@@ -1,4 +1,6 @@
 import { defineConfig } from 'vite';
+import tailwindcss from '@tailwindcss/vite';
+import { familyCreditsPwa } from './server/family-credits-pwa.js';
 import { localPhotos } from './server/google-photos.js';
 import { localTodoist } from './server/todoist.js';
 import { googleCalendar } from './server/google-calendar.js';
@@ -11,8 +13,9 @@ import { accessAssetCredentials } from './server/asset-credentials.js';
 // #ffffffbf) even though Chrome 106 should support them, and a newer target lets the minifier
 // rewrite transparent/rgba() into that form. Verified on-device with CSS.supports().
 export default defineConfig({
-  plugins: [localPhotos(), bomObservations(), googleCalendar(), chatgptUsage(), localTodoist(), accessAssetCredentials()],
+  plugins: [tailwindcss(), familyCreditsPwa(), localPhotos(), bomObservations(), googleCalendar(), chatgptUsage(), localTodoist(), accessAssetCredentials()],
   build: {
+    rolldownOptions: { input: { dashboard: 'index.html', familyCredits: 'family-credits/index.html' } },
     target: ['chrome106', 'safari12'],
     cssTarget: ['chrome61', 'safari12'],
   },

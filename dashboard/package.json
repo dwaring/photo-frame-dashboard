@@ -9,10 +9,38 @@
     "build": "vite build",
     "preview": "vite preview",
     "deploy": "vite build && wrangler deploy",
-    "deploy:chatgpt": "vite build && wrangler deploy --config wrangler.chatgpt.jsonc"
+    "deploy:chatgpt": "vite build && wrangler deploy --config wrangler.chatgpt.jsonc",
+    "credits:typecheck": "tsc -p tsconfig.family-credits.json",
+    "credits:lint": "eslint --config eslint.family-credits.config.js family-credits/src",
+    "credits:test": "vitest run --config vitest.family-credits.config.js",
+    "credits:test:db": "node tests/family-credits/foundation.test.js && node tests/family-credits/workflows.test.js && node tests/family-credits/kiosk-view.test.js",
+    "credits:test:e2e": "playwright test --config playwright.family-credits.config.ts"
   },
   "devDependencies": {
-    "vite": "^8.3.1",
-    "wrangler": "^4.145.0"
+    "@electric-sql/pglite": "0.6.3",
+    "@playwright/test": "1.66.1",
+    "@tailwindcss/vite": "4.3.5",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "eslint": "10.17.0",
+    "eslint-plugin-react-hooks": "7.1.1",
+    "globals": "17.15.0",
+    "prettier": "3.10.3",
+    "supabase": "3.7.0",
+    "tailwindcss": "4.3.5",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.76.0",
+    "vite": "8.4.4",
+    "vitest": "5.1.2",
+    "wrangler": "4.176.0"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "2.120.1",
+    "lucide-react": "1.94.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "engines": {
+    "node": "^24.0.0 || >=26.0.0"
   }
 }

@@ -170,3 +170,53 @@ photo screensaver. It updates every 15 seconds and on return to the app. This
 softens text and photos without changing iPad hardware brightness or OS power
 settings. Boundary and daylight-saving timezone tests pass; device appearance
 remains to be verified.
+
+
+## Family Credits
+
+The Family Credits Supabase foundation migration `20261219222100` was applied
+with owner approval on 2026-12-20 (Australia/Adelaide). It creates four empty
+household/member/account/ledger tables with scoped read policies and no browser
+write grants. Hosted catalogue checks and anonymous GET denial checks passed;
+security advisors returned no warnings/errors at the warning threshold.
+No family data or credits were seeded. Embedded Postgres foundation tests and
+the dashboard production build passed before deployment. Parent/child sign-in,
+onboarding, parent PIN, authorised write APIs, responsibilities, job approvals,
+reservations and gaming sessions are not yet implemented. This is a deployed
+database foundation, not a working Family Credits application. Todoist remains
+separate. See docs/family-credits-foundation.md and docs/family-credits-setup.md.
+
+
+Family Credits workflow/UI development (2026-12-20): a React/TypeScript Credits
+screen is prepared inside the existing dashboard menu and iPad kiosk shell.
+Children use profile buttons with no sign-in; parents connect the shared device
+once, then unlock parent controls by server-verified six-digit PIN. Workflow
+migration `20261219224839` and the minimal Auth config changes are prepared and
+dry-run reviewed but not applied. No web deployment has been made. Type/lint,
+domain/database tests, the 22 existing dashboard regressions and production build
+pass on Node 24 LTS. Headless browser testing requires an explicit exception to
+the repository automation rule; physical iPad verification remains pending.
+This is an MVP slice; Family Play, notifications/reports, broader configurability
+and other remaining scope are documented in dashboard/family-credits/README.md.
+
+
+On the owner's “apply this and continue” instruction, workflow migration
+`20261219224839` and the two declared shared-device Auth settings were applied.
+Hosted catalogue checks confirm RLS/no browser writes/private-table isolation;
+unauthenticated snapshot HTTP requests return 401. A real temporary unpaired device
+identity saw no family rows, could not award credits, and was signed out/deleted.
+The advisor reports four warnings for intentionally paired-device-capable read
+policies, no errors; unpaired access denial was verified through the actual API.
+No family profiles, PINs or credits were seeded. The local UI now starts with
+“Create parent access” and explicitly distinguishes this from the Supabase project
+login. Parent account confirmation, onboarding, PIN entry and device pairing need
+owner interaction. The new web build has not been published to the hosted iPad
+application. See docs/family-credits-workflows.md for verification and limits.
+
+
+The shared-parent setup update `20261219232935` is also applied: one Family
+Credits setup/recovery login may be shared through Apple Passwords, while Darren
+and Nadine have distinct server-verified PINs for individually attributed actions.
+Only the authenticated setup account can configure parent PINs; PIN-unlocked
+kiosk sessions cannot change them. Local tests, type/lint and the build pass.
+The updated web UI remains local until the next reviewed web deployment.
