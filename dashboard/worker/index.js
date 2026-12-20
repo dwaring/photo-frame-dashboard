@@ -1,5 +1,6 @@
 // Cloudflare Access protects the entire Worker, including its static assets.
 import { BOM_URL, FORECAST_URL } from '../server/bom.js';
+import { choreCredits } from './chore-credits.js';
 import { todoist } from './todoist.js';
 import { googlePhotos } from './google-photos.js';
 import { googleCalendar } from './google-calendar.js';
@@ -11,6 +12,7 @@ function json(body, status = 200) {
 export default {
   async fetch(request, env) {
     const path = new URL(request.url).pathname;
+    if (path === '/api/family-credits/chores') return choreCredits(request, env);
     if (path.startsWith('/api/todoist/')) return todoist(request, env);
     if (path.startsWith('/api/google-photos/')) return googlePhotos(request, env);
     if (path.startsWith('/api/google-calendar/')) return googleCalendar(request, env);

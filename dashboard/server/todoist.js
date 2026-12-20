@@ -4,7 +4,7 @@ import { localHistory } from './chore-history.js';
 import { todoist } from '../worker/todoist.js';
 
 const privateRoot = new URL('../../.private/', import.meta.url);
-async function credentials() {
+export async function todoistCredentials() {
   const [token, config] = await Promise.all([
     readFile(new URL('todoist-token', privateRoot), 'utf8'),
     readFile(new URL('todoist.json', privateRoot), 'utf8').then(JSON.parse)
@@ -13,9 +13,9 @@ async function credentials() {
 }
 
 // Reuse the hosted adapter only after enforcing local request boundaries.
-export function localTodoistMiddleware(loadCredentials = credentials, handle = todoist) {
+export function localTodoistMiddleware(loadCredentials = todoistCredentials, handle = todoist, options = {}) {
   return async (req, res, next) => {
-    if (!['/api/todoist/tasks', '/api/todoist/chores'].includes((req.url || '').split('?')[0])) return next();
+    if (!(options.paths || ['/api/todoist/tasks', '/api/todoist/chores']).includes((req.url || '').split('?')[0])) return next();
     res.setHeader('Content-Type', 'application/json');
     res.setHeader('Cache-Control', 'no-store');
     const reject = (status, error) => { res.statusCode = status; res.end(JSON.stringify({ error })); };
@@ -27,6 +27,7 @@ export function localTodoistMiddleware(loadCredentials = credentials, handle = t
     if (req.headers['sec-fetch-site'] === 'cross-site' || (req.headers.origin && req.headers.origin !== origin)) return reject(403, 'Invalid origin');
     if (!['GET', 'POST'].includes(req.method)) return reject(405, 'Method not allowed');
     if (req.method === 'POST' && req.headers.origin !== origin) return reject(403, 'Invalid origin');
+    if (options.authorization && !/^Bearer [^\s]+$/.test(req.headers.authorization || '')) return reject(401, 'Choose a profile or unlock parent mode first');
     try {
       const env = await loadCredentials();
       let body;
@@ -34,17 +35,17 @@ export function localTodoistMiddleware(loadCredentials = credentials, handle = t
         const chunks = []; let size = 0;
         for await (const chunk of req) {
           size += Buffer.byteLength(chunk);
-          if (size > 8192) return reject(413, 'Request too large');
+          if (size > (options.maxBytes || 8192)) return reject(413, 'Request too large');
           chunks.push(Buffer.from(chunk));
         }
         body = Buffer.concat(chunks).toString('utf8');
         try { JSON.parse(body); } catch { return reject(400, 'Invalid JSON'); }
       }
-      const headers = { 'Cf-Access-Jwt-Assertion': 'local-development', ...(req.method === 'POST' ? { Origin: origin } : {}) };
+      const headers = { 'Cf-Access-Jwt-Assertion': 'local-development', ...(options.authorization ? { Authorization: req.headers.authorization } : {}), ...(req.method === 'POST' ? { Origin: origin, ...(req.headers['content-type'] ? { 'Content-Type': req.headers['content-type'] } : {}) } : {}) };
       const response = await handle(new Request(origin + req.url, { method: req.method, headers, body }), env);
       res.statusCode = response.status;
       res.end(await response.text());
-    } catch { reject(503, 'Local Todoist setup unavailable. Check .private/todoist-token and .private/todoist.json.'); }
+    } catch { reject(503, options.unavailable || 'Local Todoist setup unavailable. Check .private/todoist-token and .private/todoist.json.'); }
   };
 }
 export function localTodoist() {

@@ -1,15 +1,17 @@
+import { PEOPLE_THEME } from './people-theme.js';
 // Household display settings and sample data for channels not yet connected.
 // Calendar events start empty and are populated by Google Calendar.
 window.DATA = (function () {
   var ALL = ['darren', 'nadine', 'harvey', 'frankie'];
 
   var people = [
-    { id: 'darren', name: 'Darren', color: '#2D5BFF', rgb: '45 91 255', ink: '#FFFFFF', home: false, status: 'Driving home', eta: 12 },
-    { id: 'nadine', name: 'Nadine', color: '#E4007C', rgb: '228 0 124', ink: '#FFFFFF', home: false, status: 'At the office' },
-    { id: 'frankie', name: 'Frankie', age: 7, color: '#FFB000', rgb: '255 176 0', ink: '#111111', home: true, status: 'Home' },
-    { id: 'harvey', name: 'Harvey', age: 5, color: '#00A36C', rgb: '0 163 108', ink: '#FFFFFF', home: true, status: 'Home' }
+    { id: 'darren', name: 'Darren', home: false, status: 'Driving home', eta: 12 },
+    { id: 'nadine', name: 'Nadine', home: false, status: 'At the office' },
+    { id: 'frankie', name: 'Frankie', age: 7, home: true, status: 'Home' },
+    { id: 'harvey', name: 'Harvey', age: 5, home: true, status: 'Home' }
   ];
-  var family = { id: 'family', name: 'Family', color: '#111111', rgb: '17 17 17', ink: '#FFFFFF' };
+  people.forEach(function (person) { Object.assign(person, PEOPLE_THEME[person.id]); });
+  var family = Object.assign({ id: 'family', name: 'Family' }, PEOPLE_THEME.family);
 
   // Populated only by the connected Google Calendar integration.
   var events = [];

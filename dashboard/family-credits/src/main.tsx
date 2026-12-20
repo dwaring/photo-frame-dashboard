@@ -1,8 +1,14 @@
-import React, { useCallback, useEffect, useState, useRef } from "react";
+import React, {
+  useCallback,
+  useEffect,
+  useState,
+  useRef,
+  lazy,
+  Suspense,
+} from "react";
 import { createRoot } from "react-dom/client";
 import {
   Coins,
-  Check,
   Gamepad2,
   Gift,
   Leaf,
@@ -29,8 +35,43 @@ import {
   earningRoom,
   countdown,
   eligibility,
-  localDay,
+  hasDailyApproval,
 } from "./domain";
+const LazyChoreApproval = lazy(() =>
+  import("./chores").then((module) => ({ default: module.ChoreApproval })),
+);
+const LazyRequiredChoresSettings = lazy(() =>
+  import("./chores").then((module) => ({
+    default: module.RequiredChoresSettings,
+  })),
+);
+function ChoreApproval(props: React.ComponentProps<typeof LazyChoreApproval>) {
+  return (
+    <Suspense
+      fallback={
+        <section className="card" role="status">
+          Opening chore approval…
+        </section>
+      }
+    >
+      <LazyChoreApproval {...props} />
+    </Suspense>
+  );
+}
+function RequiredChoresSettings() {
+  return (
+    <Suspense
+      fallback={
+        <section className="card" role="status">
+          Opening required chores…
+        </section>
+      }
+    >
+      <LazyRequiredChoresSettings />
+    </Suspense>
+  );
+}
+import { profileStyle } from "./presentation";
 import "./style.css";
 
 // Email confirmation briefly returns to this isolated entry so Supabase can
@@ -47,6 +88,39 @@ try {
 const sb = client;
 type Payload = Record<string, unknown>;
 type Act = (op: string, p?: Payload) => Promise<Payload | undefined>;
+function openChores() {
+  if (window.parent !== window) {
+    window.parent.postMessage(
+      { type: "family-credits-navigate", view: "tasks" },
+      location.origin,
+    );
+  } else location.assign("/#tasks");
+}
+function ChoresLink({ parent = false }: { parent?: boolean }) {
+  return (
+    <section className="card chores-link">
+      <span className="eyebrow">ONE CHECKLIST FOR YOUR FAMILY</span>
+      <h2>
+        <ClipboardList /> Everyday chores
+      </h2>
+      <p>
+        Your morning, afternoon and evening routines live in Chores. Tick them
+        off there once.
+      </p>
+      <div className="actions">
+        <Button secondary onClick={openChores}>
+          Open Chores <ChevronRight size={16} />
+        </Button>
+      </div>
+      {parent && (
+        <p className="muted">
+          Manage everyday responsibilities and their schedules in Chores. Extra
+          jobs here are optional contributions that can earn credits.
+        </p>
+      )}
+    </section>
+  );
+}
 const dayNames = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 function errorText(error: unknown) {
   const e = error as { code?: string; message?: string };
@@ -168,6 +242,16 @@ function Auth({ notice }: { notice: string }) {
             ? "One-time setup: use your email and choose a new password for Family Credits. This is separate from your Supabase login. The children will just tap their names."
             : "Sign in with your Family Credits parent access. Children do not need accounts or passwords."}
         </p>
+        <details className="kids-access-help">
+          <summary>How do the kids get in?</summary>
+          <p>
+            They don’t sign in. A parent sets up the family once, saves the
+            parent PINs in Settings, then chooses “Connect dashboard & open
+            kids’ profiles”. The connected dashboard remembers its access and
+            opens the children’s names. If you sign out before connecting it,
+            sign in again to finish that step.
+          </p>
+        </details>
         {!sb ? (
           <p role="alert">
             Add the public Supabase connection values to the local environment
@@ -442,7 +526,12 @@ function Gaming({
           </div>
           <Button
             type="submit"
-            disabled={busy || available < 1 || !s.platforms.length}
+            disabled={
+              busy ||
+              available < 1 ||
+              !s.platforms.length ||
+              !hasDailyApproval(s, member.id)
+            }
           >
             Ask for gaming time
           </Button>
@@ -626,12 +715,13 @@ function SettingsPage({
     <>
       {!s.device && (
         <section className="card">
-          <h2>Parent PIN & shared dashboard</h2>
+          <h2>Kids’ access on this dashboard</h2>
           <p>
-            Use one shared parent setup login if you prefer. Set a different
-            six-digit PIN for each parent, then connect this dashboard. The
-            children will only need to tap their name. Parent account
-            credentials are removed from this dashboard when it is connected.
+            Step 1: use one shared parent setup login if you prefer. Set a
+            different six-digit PIN for each parent, then connect this
+            dashboard. The children will only need to tap their name. Parent
+            account credentials are removed from this dashboard when it is
+            connected.
           </p>
           <form
             onSubmit={(e) => {
@@ -670,8 +760,13 @@ function SettingsPage({
               Save parent PIN
             </Button>
           </form>
+          <p>
+            Step 2: connect this dashboard below. It will remember its own child
+            access, remove the parent login from this device and open the
+            profile chooser. Use your PIN for parent controls afterwards.
+          </p>
           <Button secondary disabled={busy} onClick={() => void connectHere()}>
-            Connect this shared dashboard
+            Connect dashboard & open kids’ profiles
           </Button>
         </section>
       )}
@@ -691,6 +786,7 @@ function SettingsPage({
           </Button>
         </section>
       )}
+      <RequiredChoresSettings key={s.me.id + ":" + s.me.role} />
       <RulesForm s={s} act={act} busy={busy} />
       <section className="card">
         <h2>Household access</h2>
@@ -800,7 +896,13 @@ function SettingsPage({
         ))}
       </section>
       <section className="card">
-        <h2>Add something that suits your family</h2>
+        <p>
+          Everyday responsibilities and schedules are managed in Chores.{" "}
+          <button type="button" className="text-button" onClick={openChores}>
+            Open Chores
+          </button>
+        </p>
+        <h2>Add an extra job, reward or platform</h2>
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -819,7 +921,6 @@ function SettingsPage({
             <label className="field">
               Add a
               <select name="kind">
-                <option value="responsibility">Responsibility</option>
                 <option value="job">Extra job (1–3 credits)</option>
                 <option value="reward">Reward (1–8 credits)</option>
                 <option value="platform">Gaming platform</option>
@@ -870,9 +971,10 @@ function ProfilePicker({
       <h1>Who’s here today?</h1>
       <p>Tap your name to see your everyday things.</p>
       <div className="profile-tiles">
-        {s.profiles?.map((m, i) => (
+        {s.profiles?.map((m) => (
           <button
-            className={"profile-tile profile-tone-" + (i % 2)}
+            className="profile-tile"
+            style={profileStyle(m)}
             key={m.id}
             disabled={busy}
             onClick={() =>
@@ -982,27 +1084,16 @@ function Dashboard({
     );
   const a = s.accounts.find((x) => x.member_id === member.id);
   const available = (a?.balance ?? 0) - (a?.reserved ?? 0);
-  const completions = s.completions.filter(
-    (x) =>
-      x.member_id === member.id &&
-      s.tasks.some((t) => t.id === x.responsibility_id),
-  );
   const runs = s.job_runs.filter((x) => x.member_id === member.id);
   const history = s.ledger.filter((x) => x.member_id === member.id);
   const room = earningRoom(s, member.id);
-  const approved = s.audit.some(
-    (x) =>
-      x.subject_id === member.id &&
-      x.action === "daily_approved" &&
-      localDay(x.created_at) === s.today,
-  );
   const pendingJobs = s.job_runs.filter((x) =>
     ["requested", "submitted"].includes(x.status),
   );
   const pendingRewards = s.redemptions.filter((x) => x.status === "requested");
   const tabs = [
     { id: "home", label: "Today", Icon: Home },
-    { id: "jobs", label: "Earn", Icon: Leaf },
+    { id: "jobs", label: "Extra jobs", Icon: Leaf },
     { id: "rewards", label: "Rewards", Icon: Gift },
     { id: "gaming", label: "Gaming", Icon: Gamepad2 },
     { id: "history", label: "History", Icon: Clock },
@@ -1016,7 +1107,7 @@ function Dashboard({
   const name = (id: string) =>
     s.members.find((m) => m.id === id)?.display_name ?? "Household member";
   return (
-    <div className="app-shell">
+    <div className="app-shell" style={profileStyle(member)}>
       <aside className="sidebar">
         <a className="brand" href="/family-credits/">
           <Leaf /> FAMILY
@@ -1123,26 +1214,63 @@ function Dashboard({
               </p>
             </div>
             {parent && (
-              <label className="profile-picker">
-                Child profile
-                <select
-                  value={member.id}
-                  onChange={(e) => setSelected(e.target.value)}
+              <div className="profile-picker">
+                <span>Child profile</span>
+                <div
+                  className="profile-toggle"
+                  role="group"
+                  aria-label="Child profile"
                 >
                   {kids.map((k) => (
-                    <option key={k.id} value={k.id}>
+                    <button
+                      key={k.id}
+                      type="button"
+                      style={profileStyle(k)}
+                      aria-pressed={member.id === k.id}
+                      disabled={busy}
+                      onClick={() => setSelected(k.id)}
+                    >
                       {k.display_name}
-                    </option>
+                    </button>
                   ))}
-                </select>
-              </label>
+                </div>
+              </div>
             )}
           </div>
+          {parent && !s.device && (
+            <section className="notice kids-access-prompt">
+              <div>
+                <strong>Let the kids open their own space</strong>
+                <p>
+                  Connect this dashboard once before signing out. After that,
+                  the kids can tap their names without an adult account signed
+                  in.
+                </p>
+              </div>
+              <Button
+                secondary
+                onClick={() => {
+                  setTab("settings");
+                  window.scrollTo(0, 0);
+                }}
+              >
+                Set up kids’ access
+              </Button>
+            </section>
+          )}
           {tab === "home" && (
             <>
               <div className="home-grid">
                 <section className="balance-card">
-                  <span className="eyebrow">YOUR FAMILY CREDITS</span>
+                  <header className="balance-person">
+                    <span className="person-avatar">
+                      {member.display_name.slice(0, 1)}
+                    </span>
+                    <div>
+                      <strong>{member.display_name}</strong>
+                      <span>Family credits</span>
+                    </div>
+                  </header>
                   <div className="balance-number">
                     <Coins size={42} />
                     {available}
@@ -1158,98 +1286,15 @@ function Dashboard({
                     it’s time to play.
                   </p>
                 </section>
-                <section className="card progress-card">
-                  <span className="eyebrow">A GOOD DAY STARTS HERE</span>
-                  <h2>My everyday things</h2>
-                  <div className="progress-label">
-                    <strong>
-                      {completions.length} of {s.tasks.length}
-                    </strong>
-                    <span>
-                      {approved ? "Parent approved" : "A little at a time"}
-                    </span>
-                  </div>
-                  <progress
-                    value={completions.length}
-                    max={s.tasks.length || 1}
-                  />
-                  <p>
-                    {approved
-                      ? "Your responsibilities are approved. Lovely effort."
-                      : "Do what you can. Ask for help whenever you need it."}
-                  </p>
-                  <span className="badge">
-                    <Coins size={14} /> Up to {money(s.rules.daily_reward)} when
-                    approved
-                  </span>
-                </section>
+                <ChoresLink parent={parent} />
               </div>
-              <section className="card">
-                <div className="section-heading">
-                  <h2>
-                    <ClipboardList /> Today’s responsibilities
-                  </h2>
-                  <span className="badge">{dateLabel(s.today)}</span>
-                </div>
-                {s.tasks.map((t) => {
-                  const c = completions.find(
-                    (x) => x.responsibility_id === t.id,
-                  );
-                  return (
-                    <div className="task-row" key={t.id}>
-                      <button
-                        className={"task-check " + (c ? "checked" : "")}
-                        disabled={busy || !!c || approved}
-                        aria-label={
-                          (c ? "Completed: " : "Mark complete: ") + t.title
-                        }
-                        onClick={() =>
-                          void act("task", { member_id: member.id, id: t.id })
-                        }
-                      >
-                        {c && <Check size={20} />}
-                      </button>
-                      <div>
-                        <strong>{t.title}</strong>
-                        <small>
-                          {c?.status === "not_applicable"
-                            ? "Not needed today"
-                            : c
-                              ? c.status === "approved"
-                                ? "Approved"
-                                : "Waiting for a parent"
-                              : t.category}
-                        </small>
-                      </div>
-                      {parent && !c && !approved && (
-                        <button
-                          className="text-button"
-                          disabled={busy}
-                          onClick={() =>
-                            void act("task", {
-                              member_id: member.id,
-                              id: t.id,
-                              status: "not_applicable",
-                            })
-                          }
-                        >
-                          Not needed
-                        </button>
-                      )}
-                    </div>
-                  );
-                })}
-                {parent && !approved && (
-                  <Button
-                    disabled={busy || completions.length < s.tasks.length}
-                    onClick={() =>
-                      void act("approve_day", { member_id: member.id })
-                    }
-                  >
-                    Approve today’s responsibilities
-                  </Button>
-                )}
-              </section>
+              <ChoreApproval
+                key={s.me.id + ":" + s.me.role}
+                snapshot={s}
+                memberId={member.id}
+                onApproved={reload}
+                onConfigure={() => setTab("settings")}
+              />
               <section className="card soft">
                 <Gamepad2 />
                 <h2>When can I play?</h2>
@@ -1263,8 +1308,11 @@ function Dashboard({
           {tab === "jobs" && (
             <>
               <div className="notice">
-                Optional jobs are a choice. You can earn up to {money(room)}{" "}
-                more today without exceeding your bank or daily cap.
+                Everyday responsibilities stay in Chores. These extra jobs are
+                optional; an “Anyone” chore does not earn credits unless a
+                parent has explicitly offered it as a credit job. You can earn
+                up to {money(room)} more today without exceeding your bank or
+                daily cap.
               </div>
               {runs
                 .filter(
@@ -1446,7 +1494,11 @@ function Dashboard({
                 {kids.map((k) => {
                   const account = s.accounts.find((x) => x.member_id === k.id);
                   return (
-                    <section className="card" key={k.id}>
+                    <section
+                      className="card person-summary"
+                      style={profileStyle(k)}
+                      key={k.id}
+                    >
                       <span className="eyebrow">{k.display_name}</span>
                       <h2>
                         {money(
@@ -1455,12 +1507,8 @@ function Dashboard({
                         available
                       </h2>
                       <p>
-                        {account?.reserved ?? 0} reserved ·{" "}
-                        {
-                          s.completions.filter((c) => c.member_id === k.id)
-                            .length
-                        }
-                        /{s.tasks.length} responsibilities
+                        {account?.reserved ?? 0} reserved · Everyday routines
+                        are in Chores
                       </p>
                       <p>{eligibility(s, k.id)}</p>
                       <Button
@@ -1476,8 +1524,15 @@ function Dashboard({
                   );
                 })}
               </div>
+              <ChoreApproval
+                key={s.me.id + ":" + s.me.role}
+                snapshot={s}
+                memberId={member.id}
+                onApproved={reload}
+                onConfigure={() => setTab("settings")}
+              />
               <section className="card">
-                <h2>Ready for your approval</h2>
+                <h2>Extra job & reward requests</h2>
                 {pendingJobs.length + pendingRewards.length === 0 && (
                   <p>Nothing waiting here. A little breathing room.</p>
                 )}

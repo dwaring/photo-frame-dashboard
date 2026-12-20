@@ -7,6 +7,7 @@ test("kiosk Credits view loads only on demand and accepts activity from its own 
     receive,
     resets = 0,
     removed = 0;
+  const navigations = [];
   const window = {
     addEventListener: (_name, fn) => {
       receive = fn;
@@ -27,6 +28,9 @@ test("kiosk Credits view loads only on demand and accepts activity from its own 
     current: "home",
     register(_name, v) {
       view = v;
+    },
+    go(viewName) {
+      navigations.push(viewName);
     },
     resetIdle() {
       resets++;
@@ -77,6 +81,32 @@ test("kiosk Credits view loads only on demand and accepts activity from its own 
     data: { type: "family-credits-activity" },
   });
   assert.equal(resets, 1);
+  receive({
+    origin: "https://attacker.invalid",
+    source: frames[0].contentWindow,
+    data: { type: "family-credits-navigate", view: "tasks" },
+  });
+  receive({
+    origin: "https://example.invalid",
+    source: {},
+    data: { type: "family-credits-navigate", view: "tasks" },
+  });
+  receive({
+    origin: "https://example.invalid",
+    source: frames[0].contentWindow,
+    data: { type: "family-credits-navigate", view: "control" },
+  });
+  assert.equal(navigations.length, 0);
+  receive({
+    origin: "https://example.invalid",
+    source: frames[0].contentWindow,
+    data: { type: "family-credits-navigate", view: "tasks" },
+  });
+  assert.deepEqual(
+    navigations,
+    ["tasks"],
+    "only the Credits frame can navigate directly to Chores",
+  );
   view.hide();
   assert.equal(removed, 1);
   view.resume(el);

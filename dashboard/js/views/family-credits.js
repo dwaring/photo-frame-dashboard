@@ -9,7 +9,7 @@
     frame.src = "/family-credits/?embedded=1";
     frame.className = "family-credits-frame";
     frame.style.cssText =
-      "display:block;width:100%;height:100%;border:0;background:#f7f8f4;";
+      "display:block;width:100%;height:100%;border:0;background:var(--paper,#F2EEE6);";
     el.appendChild(frame);
   }
   window.addEventListener("message", function (event) {
@@ -21,6 +21,14 @@
       return;
     if (event.data && event.data.type === "family-credits-activity")
       App.resetIdle();
+    if (
+      event.data &&
+      event.data.type === "family-credits-navigate" &&
+      event.data.view === "tasks"
+    ) {
+      App.resetIdle();
+      App.go("tasks");
+    }
   });
   App.register("family-credits", {
     show: mount,

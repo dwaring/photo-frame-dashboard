@@ -96,6 +96,7 @@ export interface Audit {
   created_at: string;
 }
 export interface Snapshot {
+  daily_approvals?: string[];
   needs_onboarding?: boolean;
   needs_profile?: boolean;
   needs_pair?: boolean;

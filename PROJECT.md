@@ -220,3 +220,68 @@ and Nadine have distinct server-verified PINs for individually attributed action
 Only the authenticated setup account can configure parent PINs; PIN-unlocked
 kiosk sessions cannot change them. Local tests, type/lint and the build pass.
 The updated web UI remains local until the next reviewed web deployment.
+
+Agreed Chores/Credits direction: Chores remains the single checklist with existing
+person lanes, timeslots and dated completions. Credits supplies parent approvals,
+ledger, rewards and gaming; its duplicate daily checklist is to be removed only
+when it consumes the same authoritative completions. Keep Todoist definitions and
+existing completion history. Parent-selected pre-gaming responsibilities must not
+automatically include evening tasks. The UI consolidation is implemented locally; the shared Chores-to-credit approval connection is not yet implemented.
+The local Credits child-profile dropdown has been replaced with large segmented
+buttons (selected state and accessible pressed state); type/lint/build checks pass.
+
+
+Credits UI alignment now removes its duplicate responsibilities checklist, task
+creation option and routine completion counts. It links directly to the existing
+Chores view through an origin/source-checked iframe message, while keeping optional
+extra jobs, rewards, gaming and history in Credits. No Todoist definitions,
+checkmarks or credit records were changed. The parent UI explicitly marks the
+Chores-to-credit approval connection as pending; gaming requests still require a
+server-recorded daily approval. The parent home now prominently links to “Set up
+kids’ access”; Settings explains saving parent PINs then connecting this dashboard.
+Children do not sign in: a paired device retains background access and opens the
+profile chooser. Type/lint, five domain tests, navigation tests and production
+build pass. UI changes are local, not a new hosted web deployment.
+
+Credits styling now reuses css/tokens.css (paper/ink, typefaces and shape tokens)
+and the dashboard person palette, extracted unchanged from js/data.js into shared
+js/people-theme.js. Root data.js and Credits both consume that palette. Display
+preferences are loaded once through js/display-config.js; configured name aliases
+resolve to their existing person colours for presentation only. Harvey stays green,
+Frankie amber, Darren blue and Nadine magenta; profile order does not choose colours.
+Credits uses person-coloured profile toggles/header bands, Archivo/Instrument Serif,
+cream cards and black controls with horizontal section navigation inside the main
+rail. Eight Credits unit checks, 22 dashboard regressions, type/lint and the build
+pass. No new hosted deployment or browser/device visual verification was performed.
+
+
+The Chores credit connector is implemented locally (migration `20261220001001`,
+not applied yet). Todoist remains the editor; the existing dated history stays
+in R2/local storage. A service-only Worker adapter reads current checkmarks, and
+Supabase validates parent-selected per-child/task/timeslot requirements, records
+parent approval, awards at most once per Adelaide day and updates eligibility.
+The parent UI supports one-time mapping/selection and reasoned not-needed decisions.
+Client-supplied completion/source/caller data cannot award credits. Configuration
+versions, household locks and immutable approval records protect retries and caps.
+Local and hosted history are explicitly labelled and cannot silently substitute
+for one another. The owner saved the server key in an ignored server-only file;
+it is not in browser configuration. Database and Worker dry runs are prepared;
+no new migration, secret upload or web deployment has been applied. See
+docs/chores-credit-approval.md for review and remaining verification boundaries.
+
+
+With owner authorization, Chores connector migrations `20261220001001` and
+`20261220004144` are now applied to the hosted Supabase project. The compatibility
+follow-up recognises existing named checkmarks without optional attribution
+metadata. All database suites pass. Secret upload and web publishing await a
+renewed Cloudflare CLI login; the previous callback expired. No household
+requirements, approvals or credits are seeded by these migrations.
+
+
+Fixed local required-chore saves: the Vite Todoist middleware now forwards the
+request Content-Type to the shared connector, which previously rejected local
+JSON POSTs with 415. A regression traverses the actual middleware and connector;
+database tests confirm selections survive reloads and later edits. Save failures
+are visible beside the button, stale success messages clear on edits, and retry
+is available after a failure. Type/lint and dashboard build pass. No household
+selections or credits were changed by verification.

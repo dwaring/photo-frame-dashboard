@@ -1,7 +1,6 @@
 // Local configuration contains display preferences only, never credentials.
 import defaults from '../config/example.json';
-const local = import.meta.glob('../config/local.json', { eager: true, import: 'default' });
-const config = Object.values(local)[0] || defaults;
+import config from './display-config.js';
 document.title = config.title || defaults.title;
 window.DASHBOARD_CONFIG = config;
 window.DATA.weather.location = config.channels?.weather?.location || defaults.channels.weather.location;

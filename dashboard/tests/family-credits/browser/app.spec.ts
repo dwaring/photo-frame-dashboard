@@ -106,9 +106,58 @@ async function mock(page: Page, child = false) {
     );
   }
   const calls: { op: string; p: Record<string, unknown> }[] = [];
-  await page.route("**/api/**", (r) =>
-    r.fulfill({ json: { connected: false, configured: false } }),
-  );
+  const choreView = {
+    configured: true,
+    source_mismatch: false,
+    environment: "hosted",
+    today: state.today,
+    version: 1,
+    parent: !child,
+    children: [
+      {
+        member_id: childId,
+        name: "Test child",
+        person: "harvey",
+        requirements: [
+          {
+            task_id: "bed",
+            slot: "morning",
+            title: "Make bed",
+            applicable: true,
+            done: true,
+            problem: null,
+          },
+        ],
+        approved: false,
+      },
+    ],
+    catalogue: [
+      {
+        id: "bed",
+        title: "Make bed",
+        people: ["harvey"],
+        slots: ["morning"],
+        days: ["sun"],
+      },
+    ],
+  };
+  await page.route("**/api/**", async (r) => {
+    if (r.request().url().includes("/api/family-credits/chores")) {
+      const body =
+        r.request().method() === "POST" ? r.request().postDataJSON() : null;
+      if (body?.action === "approve") {
+        choreView.children[0].approved = true;
+        Object.assign(state, { daily_approvals: [childId] });
+        await r.fulfill({
+          json: { approved: true, already_approved: false, awarded: 1 },
+        });
+      } else await r.fulfill({ json: choreView });
+    } else if (r.request().url().includes("/api/todoist/chores"))
+      await r.fulfill({
+        json: { chores: [], unmapped: 0, syncedAt: new Date().toISOString() },
+      });
+    else await r.fulfill({ json: { connected: false, configured: false } });
+  });
   await page.route("https://bxecjnxcvarshlbkkkia.supabase.co/**", async (r) => {
     const url = r.request().url();
     if (r.request().method() === "OPTIONS") {
@@ -170,7 +219,7 @@ async function mock(page: Page, child = false) {
   });
   return calls;
 }
-test("child taps their profile without signing in, then submits responsibilities", async ({
+test("child taps their profile without signing in and has one Chores entry point", async ({
   page,
 }) => {
   const calls = await mock(page, true);
@@ -183,11 +232,16 @@ test("child taps their profile without signing in, then submits responsibilities
   await expect(
     page.getByRole("heading", { name: "Hello, Test child." }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "Mark complete: Make bed" }).click();
   await expect(
-    page.getByText("Waiting for a parent", { exact: true }),
+    page.getByRole("heading", { name: "Everyday chores" }),
   ).toBeVisible();
-  expect(calls.some((c) => c.op === "task")).toBe(true);
+  await expect(
+    page.getByRole("button", { name: "Open Chores", exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Mark complete: Make bed" }),
+  ).toHaveCount(0);
+  expect(calls.some((c) => c.op === "task")).toBe(false);
   await expect(
     page.getByRole("button", { name: "Parents", exact: true }),
   ).toHaveCount(0);

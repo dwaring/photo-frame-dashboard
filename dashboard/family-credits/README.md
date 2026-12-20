@@ -39,6 +39,28 @@ for awards, redemption and gaming. Only the authenticated parent setup account c
 issue a new dashboard connection code. PIN recovery therefore requires parent
 account sign-in on a parent-controlled device.
 
+## Chores alignment — current UI
+
+The existing Todoist Chores screen is now the only visible everyday checklist.
+Credits links to it and no longer shows the separately seeded responsibilities,
+legacy completion counts, responsibility creation or legacy daily approval button.
+Legacy database records remain intact. Extra credit jobs are explicitly optional;
+“Anyone” chores do not automatically earn credits.
+
+The Chores-to-credit approval connector is now implemented locally and tested,
+and its database migrations are applied. Worker secret upload and web publication
+await renewed Cloudflare login; the owner has authorized deployment. It reads
+existing Chores records, lets a parent choose pre-gaming requirements and approve
+the day, awards once, and updates the server's daily eligibility list. See
+`docs/chores-credit-approval.md` for the exact deployment review. Existing history
+and credit records are preserved; this is a connector, not a Todoist migration.
+
+For kids’ access, sign in as a parent, select **Set up kids’ access**, save the
+parent PINs and choose **Connect dashboard & open kids’ profiles**. This signs
+out the setup account and pairs a separate background device identity. Afterwards,
+opening Credits shows profile buttons without an adult account signed in. Signing
+out before completing that connection instead returns to parent setup.
+
 ## Implemented workflows
 
 - Parent email/password setup, confirmation and password recovery UI.
@@ -130,3 +152,13 @@ frequency or child-eligibility filters. Full authenticated hosted/browser/device
 acceptance testing and real simultaneous-parent database tests remain required.
 
 See `docs/family-credits-workflows.md` for the exact pending deployment review.
+
+## Shared visual theme
+
+Credits imports the existing dashboard tokens from `css/tokens.css` and the same
+Archivo/Instrument Serif font stylesheet as the shell. Person colours now live in
+`js/people-theme.js`, shared by the original `js/data.js` and Credits. Existing
+colours are preserved exactly; colours never depend on profile array order.
+`js/display-config.js` provides the existing configured display-name aliases.
+Name matching is for presentation only; Supabase member IDs still control data
+and permissions. Unknown names receive the neutral family theme.

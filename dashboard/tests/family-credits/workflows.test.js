@@ -9,7 +9,7 @@ test("authenticated household workflows and server-enforced permissions", async 
   await db.waitReady;
   const uid = (n) => `10000000-0000-0000-0000-${String(n).padStart(12, "0")}`;
   try {
-    await db.exec(`create role anon; create role authenticated; create schema auth;
+    await db.exec(`create role anon; create role authenticated; create role service_role; create schema auth;
    create function auth.jwt() returns jsonb language sql stable as $$select coalesce(nullif(current_setting('request.jwt.claims',true),'')::jsonb,'{"is_anonymous":false}'::jsonb)$$;
    create table auth.users(id uuid primary key);
    create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
@@ -19,6 +19,8 @@ test("authenticated household workflows and server-enforced permissions", async 
       "20261219222100_family_credits_foundation.sql",
       "20261219224839_family_credits_workflows.sql",
       "20261219232935_shared_parent_pin_setup.sql",
+      "20261220001001_todoist_chore_credit_approval.sql",
+      "20261220004144_preserve_named_chore_checkmarks.sql",
     ])
       await db.exec(
         await readFile(

@@ -13,8 +13,9 @@
     "credits:typecheck": "tsc -p tsconfig.family-credits.json",
     "credits:lint": "eslint --config eslint.family-credits.config.js family-credits/src",
     "credits:test": "vitest run --config vitest.family-credits.config.js",
-    "credits:test:db": "node tests/family-credits/foundation.test.js && node tests/family-credits/workflows.test.js && node tests/family-credits/kiosk-view.test.js",
-    "credits:test:e2e": "playwright test --config playwright.family-credits.config.ts"
+    "credits:test:db": "node tests/family-credits/foundation.test.js && node tests/family-credits/workflows.test.js && node tests/family-credits/kiosk-view.test.js && node tests/family-credits/chore-approval.test.js",
+    "credits:test:e2e": "playwright test --config playwright.family-credits.config.ts",
+    "credits:test:chores": "node --test worker/chore-credits.test.js server/todoist.test.js worker/chores.test.js"
   },
   "devDependencies": {
     "@electric-sql/pglite": "0.6.3",

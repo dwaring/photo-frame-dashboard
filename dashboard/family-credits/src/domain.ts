@@ -39,6 +39,16 @@ export function earningRoom(s: Snapshot, memberId: string) {
 export function countdown(endsAt: string, now: number) {
   return Math.max(0, Math.ceil((new Date(endsAt).getTime() - now) / 1000));
 }
+export function hasDailyApproval(s: Snapshot, memberId: string) {
+  if (Array.isArray(s.daily_approvals))
+    return s.daily_approvals.includes(memberId);
+  return s.audit.some(
+    (x) =>
+      x.subject_id === memberId &&
+      x.action === "daily_approved" &&
+      localDay(x.created_at) === s.today,
+  );
+}
 export function eligibility(
   s: Snapshot,
   memberId: string,
@@ -46,14 +56,8 @@ export function eligibility(
 ): string {
   if (s.restrictions.some((x) => x.member_id === memberId))
     return "Gaming is paused. Ask a parent when you are ready.";
-  const approved = s.audit.some(
-    (x) =>
-      x.subject_id === memberId &&
-      x.action === "daily_approved" &&
-      localDay(x.created_at) === s.today,
-  );
-  if (!approved)
-    return "Responsibilities first. A parent can approve your day when you are ready.";
+  if (!hasDailyApproval(s, memberId))
+    return "Your daily chore approval isn’t ready in Credits yet. Ask a parent.";
   const day = new Date(s.today + "T12:00:00Z").getUTCDay() || 7;
   if (
     s.rules.free_days.includes(day) ||

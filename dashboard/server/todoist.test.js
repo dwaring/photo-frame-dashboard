@@ -38,3 +38,37 @@ test('rejects malformed and oversized writes', async () => {
     assert.equal(res.statusCode, status); assert.equal(res.called, false);
   }
 });
+
+test('local Chores settings writes preserve JSON headers through the real credit connector', async () => {
+  const { createChoreCreditHandler } = await import('../worker/chore-credits.js');
+  const calls = [];
+  const handler = createChoreCreditHandler({
+    makeClient: () => ({
+      auth: { getUser: async () => ({ data: { user: { id: 'parent-test' } } }) },
+      rpc: async (_name, args) => {
+        calls.push(args);
+        return { data: args.operation === 'context' ? { member: { role: 'parent' } } : { configured: true, version: 1 } };
+      },
+    }),
+    readChores: async () => Response.json({ chores: [] }),
+  });
+  const payload = { version: 0, children: [{ member_id: 'child-test', person: 'frankie', required: [{ task_id: 'bed', slot: 'morning' }] }] };
+  for (const contentType of ['application/json', undefined]) {
+    calls.length = 0;
+    const req = Readable.from([JSON.stringify({ action: 'configure', payload })]);
+    Object.assign(req, { url: '/api/family-credits/chores', method: 'POST', socket: { remoteAddress: '127.0.0.1' }, headers: {
+      host: '127.0.0.1:5173', origin: 'http://127.0.0.1:5173', authorization: 'Bearer test-session',
+      ...(contentType ? { 'content-type': contentType } : {}),
+    } });
+    const res = { statusCode: 200, setHeader() {}, end(body) { this.body = body; } };
+    await localTodoistMiddleware(async () => ({
+      SUPABASE_URL: 'https://test.supabase.co', SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_test',
+      SUPABASE_SECRET_KEY: 'sb_secret_test', TODOIST_CHORES_PROJECT_ID: 'testproject', CHORE_HISTORY: {},
+    }), handler, { paths: ['/api/family-credits/chores'], authorization: true, maxBytes: 65536 })(req, res, () => assert.fail('Unexpected fallthrough'));
+    assert.equal(res.statusCode, contentType ? 200 : 415);
+    if (contentType) {
+      assert.equal(JSON.parse(res.body).configured, true);
+      assert.deepEqual(calls.find(c => c.operation === 'configure').payload, payload);
+    } else assert.equal(calls.length, 0);
+  }
+});
