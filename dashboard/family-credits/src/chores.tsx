@@ -269,7 +269,7 @@ export function ChoreApproval({
                 ? "A chore has changed. Ask a grown-up to check your chore list."
                 : canApprove
                   ? "Ask a grown-up to approve your chores in Credits."
-                  : "1. Tick off your jobs in Chores.\n2. Ask a grown-up to check them in Credits."}
+                  : "Do your chores, then ask a grown-up to check them in Credits."}
             </p>
             {applicable.length > 0 && (
               <details className="child-details">

@@ -313,3 +313,25 @@ was needed: existing Home Kiosk 0.4 loads the hosted web update. Parent login/
 pairing in the iPad’s own WebView, explicit switch from local to hosted Chores
 history and on-device layout/numeric-keyboard verification remain owner actions.
 No family requirements, credit awards or Chores history were modified by deploy.
+
+
+Credits scrolling correction (2026-12-20): after the owner reported that Credits
+could not scroll on the iPad, the iframe now enables scrolling explicitly and
+its React root is a viewport-bounded overflow scroll layer with legacy WebKit
+touch momentum. The outer kiosk remains locked; Credits no longer relies on
+the iframe document’s native scrolling. Tab changes reset this scroll layer.
+Typecheck, lint, kiosk navigation regression, build and browser secret scan pass.
+Published as Worker `48268ee1-c5c6-4e29-8fb4-9468824d77c4`. Real iPad
+touch/keyboard scrolling remains to be confirmed after a Home Kiosk reload.
+
+
+The owner’s iPad photos exposed missing flex gaps across the newer Credits UI.
+iOS 12 fallbacks now explicitly separate card content, button/heading icons,
+credit totals, choice buttons, parent settings and reward statuses. The old
+iPad uses two catalogue columns (one on narrow screens). Gaming choices use
+ordinary labelled groups instead of fieldsets, inside a bounded top-aligned
+grid, and the chore instruction is shorter to reduce row height. Matching
+credit/chores card heights and the independent touch scroll layer are retained.
+Type/lint, four legacy API/asset regressions, build and secret scan pass.
+Published as Worker `0b4bf014-3e9a-43c3-b1c8-8d70fbfa4371`; physical iPad
+spacing still needs the owner’s post-reload visual confirmation.

@@ -524,7 +524,7 @@ function Gaming({
   const available = (account?.balance ?? 0) - (account?.reserved ?? 0);
   return (
     <>
-      <section className="card">
+      <section className="card gaming-card">
         {parent && (
           <span className="eyebrow">A LITTLE PLAY, A GOOD BALANCE</span>
         )}
@@ -554,9 +554,13 @@ function Gaming({
             });
           }}
         >
-          <div className="form-grid">
-            <fieldset className="gaming-choices">
-              <legend>What do you want to play?</legend>
+          <div className="gaming-form-grid">
+            <div
+              className="gaming-choices"
+              role="group"
+              aria-label="What do you want to play?"
+            >
+              <h3>What do you want to play?</h3>
               <div className="choice-buttons">
                 {s.platforms.map((p) => (
                   <button
@@ -570,9 +574,9 @@ function Gaming({
                   </button>
                 ))}
               </div>
-            </fieldset>
-            <fieldset className="gaming-choices">
-              <legend>How long?</legend>
+            </div>
+            <div className="gaming-choices" role="group" aria-label="How long?">
+              <h3>How long?</h3>
               <div className="choice-buttons">
                 {[15, 30]
                   .filter((n) => n <= s.rules.session_limit)
@@ -588,7 +592,7 @@ function Gaming({
                     </button>
                   ))}
               </div>
-            </fieldset>
+            </div>
             {parent && (
               <label className="field">
                 Play together?
@@ -1181,7 +1185,8 @@ function Dashboard({
   const member = kids.find((m) => m.id === selected) ?? kids[0];
   const [tab, setTab] = useState("home");
   useEffect(() => {
-    window.scrollTo(0, 0);
+    const scrollArea = document.getElementById("root");
+    if (scrollArea) scrollArea.scrollTop = 0;
   }, [tab]);
   useEffect(() => {
     if (!parent && (tab === "parent" || tab === "settings")) setTab("home");
@@ -1410,7 +1415,8 @@ function Dashboard({
                 secondary
                 onClick={() => {
                   setTab("settings");
-                  window.scrollTo(0, 0);
+                  const scrollArea = document.getElementById("root");
+                  if (scrollArea) scrollArea.scrollTop = 0;
                 }}
               >
                 Set up kids’ access
@@ -1464,8 +1470,9 @@ function Dashboard({
                     <div className="child-credit-summary">
                       <div>
                         <h2>My credits</h2>
-                        <div className="balance-number">
-                          <Coins size={30} /> {available}
+                        <div className="child-balance-amount">
+                          <Coins size={30} aria-hidden="true" />
+                          <strong>{available}</strong>
                           <span>to spend</span>
                         </div>
                       </div>

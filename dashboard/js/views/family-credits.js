@@ -8,6 +8,7 @@
     frame.title = "Family Credits";
     frame.src = "/family-credits/?embedded=1";
     frame.className = "family-credits-frame";
+    frame.scrolling = "yes";
     frame.style.cssText =
       "display:block;width:100%;height:100%;border:0;background:var(--paper,#F2EEE6);";
     el.appendChild(frame);

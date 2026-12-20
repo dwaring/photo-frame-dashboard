@@ -14,6 +14,24 @@
 body {
   margin: 0;
 }
+/* The kiosk locks its outer WebView. Keep Credits scrolling in its own layer,
+   including iOS 12, where an iframe's document scroller is not dependable. */
+html,
+body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+#root {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  overflow-x: hidden;
+  overflow-y: scroll;
+  -webkit-overflow-scrolling: touch;
+}
 a {
   color: var(--ink);
   text-decoration: none;
@@ -1927,3 +1945,119 @@ h3,
   opacity: 0.5;
   cursor: default;
 }
+
+/* Explicit spacing for the iPad mini's iOS 12 flexbox (Grid gap does work). */
+.gaming-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 20px 28px;
+  max-width: 760px;
+  margin: 20px 0;
+}
+.gaming-form-grid .gaming-choices {
+  margin: 0;
+}
+.gaming-choices h3 {
+  font-size: 18px;
+  line-height: 1.35;
+  margin-bottom: 12px;
+}
+.gaming-card > .button {
+  margin-bottom: 14px;
+}
+.gaming-card > form + p {
+  margin-top: 16px;
+}
+.credits-ios12 .job-card,
+.credits-ios12 .child-space .job-card {
+  gap: 0;
+}
+.credits-ios12 .job-card > :not(:last-child),
+.credits-ios12 .child-space .job-card > :not(:last-child) {
+  margin-bottom: 12px;
+}
+.credits-ios12 .job-card > h3 {
+  line-height: 1.25;
+}
+.credits-ios12 h2 > svg {
+  margin-right: 10px;
+  flex-shrink: 0;
+}
+.credits-ios12 .button > svg {
+  margin-left: 0;
+  margin-right: 9px;
+  flex-shrink: 0;
+}
+.credits-ios12 .balance-number > svg {
+  margin-right: 12px;
+  flex-shrink: 0;
+}
+.credits-ios12 .balance-number > span {
+  margin-left: 12px;
+}
+.credits-ios12 .field > input,
+.credits-ios12 .field > select {
+  margin-top: 7px;
+}
+.credits-ios12 .check-label > input {
+  margin-right: 12px;
+}
+.credits-ios12 .required-chore-choice > input {
+  margin-right: 14px;
+}
+.credits-ios12 .child-success > svg {
+  margin-right: 10px;
+}
+.credits-ios12 .header-identity > .icon-button {
+  margin-right: 12px;
+}
+.credits-ios12 .header-profiles > button + button {
+  margin-left: 5px;
+}
+.credits-ios12 .choice-buttons > button {
+  margin: 0 10px 10px 0;
+}
+.credits-ios12 .reward-requests > summary > svg:first-child {
+  margin-right: 10px;
+}
+.credits-ios12 .reward-request-gift {
+  margin-right: 12px;
+}
+.credits-ios12 .reward-request-status > svg {
+  margin-right: 7px;
+}
+.credits-ios12 .reward-request-status {
+  margin-left: 12px;
+}
+.credits-ios12 .credits-loading-content > * + * {
+  margin-top: 24px;
+}
+.credits-ios12 .child-credit-summary > .button {
+  margin-left: 16px;
+}
+.credits-ios12 .child-space .catalogue-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+@media (max-width: 1100px) {
+  .credits-ios12 .child-space .sidebar nav button svg {
+    margin-right: 0;
+    margin-bottom: 4px;
+  }
+}
+@media (max-width: 720px) {
+  .gaming-form-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .credits-ios12 .child-space .catalogue-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .credits-ios12 .child-credit-summary > .button {
+    margin: 12px 0 0;
+  }
+}
+/* Keep the amount and caption separate without flex-gap or inherited resets. */
+.child-balance-amount { display: flex; align-items: center; margin-top: 8px; }
+.child-balance-amount > svg { color: var(--c); flex-shrink: 0; margin-right: 12px; }
+.child-balance-amount > strong { font-size: 48px; font-weight: 800; line-height: 1.1; }
+.child-balance-amount > span { margin-left: 14px; font-size: 17px; font-weight: 700; line-height: 1.4; color: var(--mute); white-space: nowrap; }
