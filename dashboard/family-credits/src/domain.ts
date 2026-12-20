@@ -55,9 +55,9 @@ export function eligibility(
   now = Date.now(),
 ): string {
   if (s.restrictions.some((x) => x.member_id === memberId))
-    return "Gaming is paused. Ask a parent when you are ready.";
+    return "Gaming is paused. Ask a grown-up for help.";
   if (!hasDailyApproval(s, memberId))
-    return "Your daily chore approval isn’t ready in Credits yet. Ask a parent.";
+    return "Waiting for a grown-up to approve today’s chores.";
   const day = new Date(s.today + "T12:00:00Z").getUTCDay() || 7;
   if (
     s.rules.free_days.includes(day) ||
@@ -65,7 +65,7 @@ export function eligibility(
       (x) => x.local_day === s.today && x.day_type === "no_gaming",
     )
   )
-    return "Today is a gaming-free day. Your credits are safe.";
+    return "No gaming today. Keep your credits for another day.";
   const time = new Intl.DateTimeFormat("en-GB", {
     timeZone: "Australia/Adelaide",
     hour: "2-digit",
@@ -76,6 +76,11 @@ export function eligibility(
     time < s.rules.window_start.slice(0, 5) ||
     time >= s.rules.window_end.slice(0, 5)
   )
-    return `Gaming window: ${s.rules.window_start.slice(0, 5)}–${s.rules.window_end.slice(0, 5)} (Adelaide).`;
-  return "You can ask for gaming time. A parent will check your credits, time and break.";
+    return `Play time is ${clockLabel(s.rules.window_start)}–${clockLabel(s.rules.window_end)}. Keep your credits until then.`;
+  return "Chores approved! Ask a grown-up for gaming time.";
+}
+
+export function clockLabel(value: string) {
+  const [hour, minute] = value.split(":").map(Number);
+  return `${hour % 12 || 12}${minute ? ":" + String(minute).padStart(2, "0") : ""}${hour >= 12 ? "pm" : "am"}`;
 }

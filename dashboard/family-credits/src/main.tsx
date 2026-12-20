@@ -36,6 +36,7 @@ import {
   countdown,
   eligibility,
   hasDailyApproval,
+  clockLabel,
 } from "./domain";
 const LazyChoreApproval = lazy(() =>
   import("./chores").then((module) => ({ default: module.ChoreApproval })),
@@ -131,7 +132,7 @@ function errorText(error: unknown) {
   if (e.code === "PGRST202" || e.code === "42883")
     return "Family Credits needs its workflow migration. The database foundation is connected; the new workflows have not been deployed yet.";
   if (e.message?.includes("Failed to fetch"))
-    return "Could not reach Supabase. Check your connection and try again.";
+    return "Could not connect. Check your Wi-Fi and try again.";
   return e.message ?? "Something did not save. Please try again.";
 }
 function Button({
@@ -162,6 +163,53 @@ function Field({
       {label}
       <input {...props} />
     </label>
+  );
+}
+function PinField({
+  label,
+  autoComplete = "off",
+}: {
+  label: string;
+  autoComplete?: string;
+}) {
+  const validate = (input: HTMLInputElement) => {
+    input.value = input.value.replace(/[^0-9]/g, "").slice(0, 6);
+    input.setCustomValidity(
+      input.value.length === 6 ? "" : "Enter exactly 6 numbers.",
+    );
+  };
+  return (
+    <Field
+      label={label}
+      name="pin"
+      type="password"
+      inputMode="numeric"
+      pattern="[0-9]*"
+      minLength={6}
+      maxLength={6}
+      required
+      autoComplete={autoComplete}
+      autoCapitalize="none"
+      spellCheck={false}
+      title="Enter exactly 6 numbers"
+      enterKeyHint="done"
+      onInput={(e) => validate(e.currentTarget)}
+      onPaste={(e) => {
+        e.preventDefault();
+        const input = e.currentTarget;
+        const digits = e.clipboardData.getData("text").replace(/[^0-9]/g, "");
+        const start = input.selectionStart ?? input.value.length;
+        const end = input.selectionEnd ?? start;
+        input.value = (
+          input.value.slice(0, start) +
+          digits +
+          input.value.slice(end)
+        ).slice(0, 6);
+        validate(input);
+        const cursor = Math.min(start + digits.length, input.value.length);
+        input.setSelectionRange(cursor, cursor);
+      }}
+    />
   );
 }
 function Auth({ notice }: { notice: string }) {
@@ -449,32 +497,50 @@ function Gaming({
   act,
   busy,
   parent,
+  onToday,
 }: {
   s: Snapshot;
   member: Member;
   act: Act;
   busy: boolean;
   parent: boolean;
+  onToday?: () => void;
 }) {
   const mySessions = s.sessions.filter((x) =>
     s.session_members.some(
       (sm) => sm.session_id === x.id && sm.member_id === member.id,
     ),
   );
+  const [platform, setPlatform] = useState("");
+  const [selectedDuration, setDuration] = useState(15);
+  const duration = Math.min(
+    selectedDuration,
+    s.rules.session_limit >= 30 ? 30 : 15,
+  );
+  const chosenPlatform = s.platforms.some((p) => p.id === platform)
+    ? platform
+    : (s.platforms[0]?.id ?? "");
   const account = s.accounts.find((a) => a.member_id === member.id);
   const available = (account?.balance ?? 0) - (account?.reserved ?? 0);
   return (
     <>
       <section className="card">
-        <span className="eyebrow">A LITTLE PLAY, A GOOD BALANCE</span>
+        {parent && (
+          <span className="eyebrow">A LITTLE PLAY, A GOOD BALANCE</span>
+        )}
         <h2>
           <Gamepad2 /> Gaming time
         </h2>
-        <p>{eligibility(s, member.id)}</p>
+        <p role="status">{eligibility(s, member.id)}</p>
+        {!parent && !hasDailyApproval(s, member.id) && onToday && (
+          <Button secondary onClick={onToday}>
+            Check my chores
+          </Button>
+        )}
         <p className="muted">
-          {s.rules.window_start.slice(0, 5)}–{s.rules.window_end.slice(0, 5)}{" "}
-          Adelaide · {s.rules.session_limit} minutes per session ·{" "}
-          {s.rules.break_minutes}-minute breaks
+          {parent
+            ? `${s.rules.window_start.slice(0, 5)}–${s.rules.window_end.slice(0, 5)} Adelaide · ${s.rules.session_limit} minutes per session · ${s.rules.break_minutes}-minute breaks`
+            : `Play time: ${clockLabel(s.rules.window_start)}–${clockLabel(s.rules.window_end)} · You have ${money(available)}`}
         </p>
         <form
           onSubmit={(e) => {
@@ -482,32 +548,47 @@ function Gaming({
             const f = new FormData(e.currentTarget);
             void act("request_session", {
               member_id: member.id,
-              id: f.get("platform"),
-              duration: Number(f.get("duration")),
+              id: chosenPlatform,
+              duration,
               other_member_id: f.get("other") || null,
             });
           }}
         >
           <div className="form-grid">
-            <label className="field">
-              Platform
-              <select name="platform" required>
+            <fieldset className="gaming-choices">
+              <legend>What do you want to play?</legend>
+              <div className="choice-buttons">
                 {s.platforms.map((p) => (
-                  <option key={p.id} value={p.id}>
+                  <button
+                    type="button"
+                    key={p.id}
+                    disabled={busy}
+                    aria-pressed={chosenPlatform === p.id}
+                    onClick={() => setPlatform(p.id)}
+                  >
                     {p.title}
-                  </option>
+                  </button>
                 ))}
-              </select>
-            </label>
-            <label className="field">
-              Time
-              <select name="duration">
-                <option value="15">15 minutes · 1 credit each</option>
-                {s.rules.session_limit >= 30 && (
-                  <option value="30">30 minutes · 2 credits each</option>
-                )}
-              </select>
-            </label>
+              </div>
+            </fieldset>
+            <fieldset className="gaming-choices">
+              <legend>How long?</legend>
+              <div className="choice-buttons">
+                {[15, 30]
+                  .filter((n) => n <= s.rules.session_limit)
+                  .map((n) => (
+                    <button
+                      type="button"
+                      key={n}
+                      disabled={busy}
+                      aria-pressed={duration === n}
+                      onClick={() => setDuration(n)}
+                    >
+                      {n} minutes <small>{money(n / 15)}</small>
+                    </button>
+                  ))}
+              </div>
+            </fieldset>
             {parent && (
               <label className="field">
                 Play together?
@@ -528,90 +609,111 @@ function Gaming({
             type="submit"
             disabled={
               busy ||
-              available < 1 ||
+              available < duration / 15 ||
               !s.platforms.length ||
               !hasDailyApproval(s, member.id)
             }
           >
-            Ask for gaming time
+            {busy ? "Sending…" : "Ask to play"}
           </Button>
         </form>
         <p className="muted">
-          A parent must approve and manually grant console time. This app cannot
-          stop a console.
+          {parent
+            ? "A parent must approve and grant console time in the console’s controls."
+            : "Ask first. Wait for a grown-up to say you can start."}
         </p>
+        {available < duration / 15 && (
+          <p role="status">
+            You need {money(duration / 15 - available)} more for this play time.
+          </p>
+        )}
+        {!s.platforms.length && <p>Ask a grown-up to add your game console.</p>}
       </section>
-      {mySessions.slice(0, 8).map((x) => (
-        <section className="card session" key={x.id}>
-          <div>
-            <span className="badge">{x.status.replace("_", " ")}</span>
-            <h3>
-              {s.platforms.find((p) => p.id === x.platform_id)?.title ??
-                "Gaming"}{" "}
-              · {x.duration} minutes
-            </h3>
-            <p>
-              {dateLabel(x.local_day)} · {money(x.duration / 15)} per child
-            </p>
-          </div>
-          {x.status === "running" && (
-            <Timer session={x} serverNow={s.server_now} />
-          )}
-          <div className="actions">
-            {x.status === "requested" && parent && (
-              <>
-                <Button
-                  disabled={busy}
-                  onClick={() => void act("approve_session", { id: x.id })}
-                >
-                  Approve & reserve
-                </Button>
+      {mySessions
+        .filter(
+          (x) =>
+            parent || ["requested", "approved", "running"].includes(x.status),
+        )
+        .slice(0, 8)
+        .map((x) => (
+          <section className="card session" key={x.id}>
+            <div>
+              <span className="badge">
+                {parent
+                  ? x.status.replace("_", " ")
+                  : x.status === "requested"
+                    ? "Waiting for a grown-up"
+                    : x.status === "approved"
+                      ? "Ready — ask a grown-up to start"
+                      : "Playing now"}
+              </span>
+              <h3>
+                {s.platforms.find((p) => p.id === x.platform_id)?.title ??
+                  "Gaming"}{" "}
+                · {x.duration} minutes
+              </h3>
+              <p>
+                {dateLabel(x.local_day)} · {money(x.duration / 15)} per child
+              </p>
+            </div>
+            {x.status === "running" && (
+              <Timer session={x} serverNow={s.server_now} />
+            )}
+            <div className="actions">
+              {x.status === "requested" && parent && (
+                <>
+                  <Button
+                    disabled={busy}
+                    onClick={() => void act("approve_session", { id: x.id })}
+                  >
+                    Approve & reserve
+                  </Button>
+                  <Button
+                    secondary
+                    disabled={busy}
+                    onClick={() => void act("decline_session", { id: x.id })}
+                  >
+                    Decline
+                  </Button>
+                </>
+              )}
+              {x.status === "approved" && parent && (
+                <>
+                  <p className="console-note">
+                    {s.platforms.find((p) => p.id === x.platform_id)
+                      ?.shared_console
+                      ? `Grant ${x.duration} minutes of console time in the official parental controls, once for the whole session.`
+                      : `Grant each participating child ${x.duration} minutes in the official parental controls.`}{" "}
+                    Then start the timer.
+                  </p>
+                  <Button
+                    disabled={busy}
+                    onClick={() => void act("start_session", { id: x.id })}
+                  >
+                    Console ready · start
+                  </Button>
+                </>
+              )}
+              {["requested", "approved"].includes(x.status) && (
                 <Button
                   secondary
                   disabled={busy}
-                  onClick={() => void act("decline_session", { id: x.id })}
+                  onClick={() => void act("cancel_session", { id: x.id })}
                 >
-                  Decline
+                  Cancel request
                 </Button>
-              </>
-            )}
-            {x.status === "approved" && parent && (
-              <>
-                <p className="console-note">
-                  {s.platforms.find((p) => p.id === x.platform_id)
-                    ?.shared_console
-                    ? `Grant ${x.duration} minutes of console time in the official parental controls, once for the whole session.`
-                    : `Grant each participating child ${x.duration} minutes in the official parental controls.`}{" "}
-                  Then start the timer.
-                </p>
+              )}
+              {x.status === "running" && parent && (
                 <Button
                   disabled={busy}
-                  onClick={() => void act("start_session", { id: x.id })}
+                  onClick={() => void act("finish_session", { id: x.id })}
                 >
-                  Console ready · start
+                  End session · no refund
                 </Button>
-              </>
-            )}
-            {["requested", "approved"].includes(x.status) && (
-              <Button
-                secondary
-                disabled={busy}
-                onClick={() => void act("cancel_session", { id: x.id })}
-              >
-                Cancel request
-              </Button>
-            )}
-            {x.status === "running" && parent && (
-              <Button
-                disabled={busy}
-                onClick={() => void act("finish_session", { id: x.id })}
-              >
-                End session · no refund
-              </Button>
-            )}
-          </div>
-        </section>
-      ))}
+              )}
+            </div>
+          </section>
+        ))}
     </>
   );
 }
@@ -745,15 +847,8 @@ function SettingsPage({
                   ))}
               </select>
             </label>
-            <Field
+            <PinField
               label="Six-digit PIN for this parent"
-              name="pin"
-              type="password"
-              inputMode="numeric"
-              pattern="[0-9]{6}"
-              minLength={6}
-              maxLength={6}
-              required
               autoComplete="new-password"
             />
             <Button type="submit" disabled={busy}>
@@ -960,16 +1055,20 @@ function ProfilePicker({
   onChoose: () => void;
 }) {
   const [parentMode, setParentMode] = useState(false);
+  const [selectedParent, setSelectedParent] = useState("");
+  const parents = s.parents ?? [];
+  const parentIndex = Math.max(
+    0,
+    parents.findIndex((p) => p.id === selectedParent),
+  );
+  const chosenParent = parents[parentIndex];
   return (
     <main className="profile-screen">
       <span className="brand">
         <Leaf /> FAMILY CREDITS
       </span>
-      <span className="eyebrow">
-        RESPONSIBILITIES FIRST. EARN, SAVE & CHOOSE.
-      </span>
-      <h1>Who’s here today?</h1>
-      <p>Tap your name to see your everyday things.</p>
+      <h1>Who’s here?</h1>
+      <p>Tap your name.</p>
       <div className="profile-tiles">
         {s.profiles?.map((m) => (
           <button
@@ -986,7 +1085,7 @@ function ProfilePicker({
             <span className="profile-avatar">{m.display_name.slice(0, 1)}</span>
             <strong>{m.display_name}</strong>
             <span>
-              Let’s see your day <ChevronRight size={18} />
+              Open my page <ChevronRight size={18} />
             </span>
           </button>
         ))}
@@ -1017,27 +1116,36 @@ function ProfilePicker({
               e.currentTarget.reset();
             }}
           >
-            <label className="field">
-              Parent
-              <select name="member_id">
-                {s.parents?.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.display_name}
-                  </option>
+            <fieldset className="parent-choice">
+              <legend>Parent</legend>
+              <div
+                className="parent-switch"
+                style={
+                  {
+                    ...(chosenParent ? profileStyle(chosenParent) : {}),
+                    "--parent-count": Math.max(1, parents.length),
+                    "--parent-index": parentIndex,
+                  } as React.CSSProperties
+                }
+              >
+                <span className="parent-switch-thumb" aria-hidden="true" />
+                {parents.map((p) => (
+                  <label key={p.id}>
+                    <input
+                      type="radio"
+                      name="member_id"
+                      value={p.id}
+                      checked={chosenParent?.id === p.id}
+                      disabled={busy}
+                      required
+                      onChange={() => setSelectedParent(p.id)}
+                    />
+                    <span>{p.display_name}</span>
+                  </label>
                 ))}
-              </select>
-            </label>
-            <Field
-              label="Parent PIN"
-              name="pin"
-              type="password"
-              inputMode="numeric"
-              pattern="[0-9]{6}"
-              minLength={6}
-              maxLength={6}
-              required
-              autoComplete="off"
-            />
+              </div>
+            </fieldset>
+            <PinField label="Parent PIN" />
             <Button type="submit" disabled={busy}>
               Unlock parent controls
             </Button>
@@ -1073,6 +1181,9 @@ function Dashboard({
   const member = kids.find((m) => m.id === selected) ?? kids[0];
   const [tab, setTab] = useState("home");
   useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [tab]);
+  useEffect(() => {
     if (!parent && (tab === "parent" || tab === "settings")) setTab("home");
   }, [parent, tab]);
   if (!member)
@@ -1096,7 +1207,7 @@ function Dashboard({
     { id: "jobs", label: "Extra jobs", Icon: Leaf },
     { id: "rewards", label: "Rewards", Icon: Gift },
     { id: "gaming", label: "Gaming", Icon: Gamepad2 },
-    { id: "history", label: "History", Icon: Clock },
+    { id: "history", label: parent ? "History" : "My credits", Icon: Clock },
     ...(parent
       ? [
           { id: "parent", label: "Parents", Icon: ShieldCheck },
@@ -1107,7 +1218,10 @@ function Dashboard({
   const name = (id: string) =>
     s.members.find((m) => m.id === id)?.display_name ?? "Household member";
   return (
-    <div className="app-shell" style={profileStyle(member)}>
+    <div
+      className={parent ? "app-shell" : "app-shell child-space"}
+      style={profileStyle(member)}
+    >
       <aside className="sidebar">
         <a className="brand" href="/family-credits/">
           <Leaf /> FAMILY
@@ -1145,11 +1259,7 @@ function Dashboard({
       </aside>
       <div className="workspace">
         <header className="topbar">
-          <span>
-            <span className="status-dot" />{" "}
-            {parent ? "Parent account" : "My space"} · {dateLabel(s.today)}
-          </span>
-          <div className="actions">
+          <div className="header-identity">
             <button
               className="icon-button"
               aria-label="Refresh household"
@@ -1158,11 +1268,52 @@ function Dashboard({
             >
               <RefreshCw size={19} />
             </button>
+            <span>
+              <span className="status-dot" />{" "}
+              {parent ? "Parent account" : member.display_name} ·{" "}
+              {dateLabel(s.today)}
+            </span>
+          </div>
+          <div className="actions">
             {s.device ? (
               <>
-                <Button secondary onClick={chooseProfiles}>
-                  Change profile
-                </Button>
+                {parent ? (
+                  <Button secondary onClick={chooseProfiles}>
+                    Change profile
+                  </Button>
+                ) : (
+                  <>
+                    <div
+                      className="profile-toggle header-profiles"
+                      role="group"
+                      aria-label="Choose your profile"
+                    >
+                      {(s.profiles ?? kids).map((kid) => (
+                        <button
+                          key={kid.id}
+                          type="button"
+                          style={profileStyle(kid)}
+                          aria-pressed={s.me.id === kid.id}
+                          disabled={busy}
+                          onClick={() => {
+                            if (s.me.id !== kid.id)
+                              void act("select_child", { member_id: kid.id });
+                          }}
+                        >
+                          {kid.display_name}
+                        </button>
+                      ))}
+                    </div>
+                    <button
+                      className="icon-button"
+                      aria-label="Parent mode"
+                      onClick={chooseProfiles}
+                      disabled={busy}
+                    >
+                      <ShieldCheck size={22} />
+                    </button>
+                  </>
+                )}
                 {parent && (
                   <Button
                     secondary
@@ -1187,31 +1338,39 @@ function Dashboard({
         <main className="content">
           <div className="page-heading">
             <div>
-              <span className="eyebrow">
-                RESPONSIBILITIES FIRST. EARN, SAVE & CHOOSE.
-              </span>
+              {parent && (
+                <span className="eyebrow">
+                  RESPONSIBILITIES FIRST. EARN, SAVE & CHOOSE.
+                </span>
+              )}
               <h1>
-                {tab === "home"
-                  ? `Hello, ${member.display_name}.`
-                  : tab === "parent"
-                    ? "A little help, all in one place."
-                    : tab === "settings"
-                      ? "Make it your family’s."
-                      : tab === "jobs"
-                        ? "A little extra help."
-                        : tab === "rewards"
-                          ? "Save for something lovely."
-                          : tab === "history"
-                            ? "Your credit story."
-                            : "Time to play, time to pause."}
+                {!parent
+                  ? ({
+                      home: `Hi, ${member.display_name}!`,
+                      jobs: "Want to help?",
+                      rewards: "Choose a reward",
+                      gaming: "Let’s play",
+                      history: "My credits",
+                    }[tab] ?? "My day")
+                  : tab === "home"
+                    ? `Hello, ${member.display_name}.`
+                    : tab === "parent"
+                      ? "A little help, all in one place."
+                      : tab === "settings"
+                        ? "Make it your family’s."
+                        : tab === "jobs"
+                          ? "A little extra help."
+                          : tab === "rewards"
+                            ? "Save for something lovely."
+                            : tab === "history"
+                              ? "Your credit story."
+                              : "Time to play, time to pause."}
               </h1>
-              <p>
-                {parent
-                  ? "You’re signed in as " +
-                    s.me.display_name +
-                    ". Actions are recorded."
-                  : "Every small contribution makes a difference."}
-              </p>
+              {parent && (
+                <p>
+                  You’re signed in as {s.me.display_name}. Actions are recorded.
+                </p>
+              )}
             </div>
             {parent && (
               <div className="profile-picker">
@@ -1262,45 +1421,77 @@ function Dashboard({
             <>
               <div className="home-grid">
                 <section className="balance-card">
-                  <header className="balance-person">
-                    <span className="person-avatar">
-                      {member.display_name.slice(0, 1)}
-                    </span>
-                    <div>
-                      <strong>{member.display_name}</strong>
-                      <span>Family credits</span>
+                  {parent ? (
+                    <>
+                      <header className="balance-person">
+                        <span className="person-avatar">
+                          {member.display_name.slice(0, 1)}
+                        </span>
+                        <div>
+                          <strong>{member.display_name}</strong>
+                          <span>Family credits</span>
+                        </div>
+                      </header>
+                      <div className="balance-number">
+                        <Coins size={42} />
+                        {available}
+                        <span>{parent ? "available" : "credits to spend"}</span>
+                      </div>
+                      <p>
+                        {parent
+                          ? `${available * 15} minutes to choose from`
+                          : "Save them or choose something fun."}
+                      </p>
+                      {parent && (
+                        <div className="balance-footer">
+                          <span>{a?.reserved ?? 0} reserved</span>
+                          <span>Bank limit {s.rules.max_balance}</span>
+                        </div>
+                      )}
+                      {parent && (
+                        <p className="muted">
+                          Credits carry forward. A balance doesn’t automatically
+                          mean it’s time to play.
+                        </p>
+                      )}
+                      {!parent && (
+                        <Button secondary onClick={() => setTab("rewards")}>
+                          <Gift size={20} /> See rewards
+                        </Button>
+                      )}
+                    </>
+                  ) : (
+                    <div className="child-credit-summary">
+                      <div>
+                        <h2>My credits</h2>
+                        <div className="balance-number">
+                          <Coins size={30} /> {available}
+                          <span>to spend</span>
+                        </div>
+                      </div>
+                      <Button secondary onClick={() => setTab("rewards")}>
+                        <Gift size={20} /> See rewards
+                      </Button>
                     </div>
-                  </header>
-                  <div className="balance-number">
-                    <Coins size={42} />
-                    {available}
-                    <span>available</span>
-                  </div>
-                  <p>{available * 15} minutes to choose from</p>
-                  <div className="balance-footer">
-                    <span>{a?.reserved ?? 0} reserved</span>
-                    <span>Bank limit {s.rules.max_balance}</span>
-                  </div>
-                  <p className="muted">
-                    Credits carry forward. A balance doesn’t automatically mean
-                    it’s time to play.
-                  </p>
+                  )}
                 </section>
-                <ChoresLink parent={parent} />
+                {parent && <ChoresLink parent />}
+                <ChoreApproval
+                  key={s.me.id + ":" + s.me.role}
+                  snapshot={s}
+                  memberId={member.id}
+                  onApproved={reload}
+                  onConfigure={() => setTab("settings")}
+                  onOpenChores={openChores}
+                />
               </div>
-              <ChoreApproval
-                key={s.me.id + ":" + s.me.role}
-                snapshot={s}
-                memberId={member.id}
-                onApproved={reload}
-                onConfigure={() => setTab("settings")}
-              />
               <section className="card soft">
                 <Gamepad2 />
                 <h2>When can I play?</h2>
                 <p>{eligibility(s, member.id)}</p>
                 <Button secondary onClick={() => setTab("gaming")}>
-                  See gaming time <ChevronRight size={16} />
+                  {parent ? "See gaming time" : "Go to gaming"}{" "}
+                  <ChevronRight size={16} />
                 </Button>
               </section>
             </>
@@ -1308,11 +1499,11 @@ function Dashboard({
           {tab === "jobs" && (
             <>
               <div className="notice">
-                Everyday responsibilities stay in Chores. These extra jobs are
-                optional; an “Anyone” chore does not earn credits unless a
-                parent has explicitly offered it as a credit job. You can earn
-                up to {money(room)} more today without exceeding your bank or
-                daily cap.
+                {parent
+                  ? `Extra jobs are optional. Everyday routines stay in Chores. Up to ${money(room)} more can be earned today.`
+                  : room > 0
+                    ? `Pick a job. You can earn ${money(room)} more today. A grown-up checks when you finish.`
+                    : "You’ve earned all you can today. Come back tomorrow!"}
               </div>
               {runs
                 .filter(
@@ -1323,7 +1514,13 @@ function Dashboard({
                   <section className="card list-row" key={r.id}>
                     <div>
                       <span className="badge">
-                        {r.status.replace("_", " ")}
+                        {parent
+                          ? r.status.replace("_", " ")
+                          : r.status === "requested"
+                            ? "Wait for a grown-up"
+                            : r.status === "in_progress"
+                              ? "Your job to do"
+                              : "Finished — waiting for a grown-up"}
                       </span>
                       <h3>{r.title}</h3>
                       <p>{money(r.credits)}</p>
@@ -1356,14 +1553,22 @@ function Dashboard({
                       <h3>{j.title}</h3>
                       <p>
                         {j.duration} minutes ·{" "}
-                        {j.supervision ? "With a grown-up" : "Independent"}
+                        {j.supervision ? "With a grown-up" : "On your own"}
                       </p>
-                      <small>
-                        At most once every {j.frequency_days} days.{" "}
-                        {j.preapproval
-                          ? "Ask a parent before starting."
-                          : "A parent approves when you finish."}
-                      </small>
+                      {parent ? (
+                        <small>
+                          Once every {j.frequency_days} days.{" "}
+                          {j.preapproval
+                            ? "Ask before starting."
+                            : "A parent checks when finished."}
+                        </small>
+                      ) : (
+                        <small>
+                          {j.preapproval
+                            ? "Wait for a grown-up before you start."
+                            : "Tap below. Do the job. Then tap ‘I’ve finished’."}
+                        </small>
+                      )}
                       <Button
                         disabled={busy || room < j.credits || recent}
                         secondary
@@ -1375,9 +1580,9 @@ function Dashboard({
                         }
                       >
                         {recent
-                          ? "Already helped recently"
+                          ? "Already chosen"
                           : room < j.credits
-                            ? "Earning limit reached"
+                            ? "Come back tomorrow"
                             : j.preapproval
                               ? "Ask to help"
                               : "I’d like to help"}
@@ -1405,15 +1610,16 @@ function Dashboard({
           )}
           {tab === "rewards" && (
             <>
-              <p>
-                Normal meals, affection, family time and everyday activities are
-                always yours. These credits let you choose something extra.
+              <p className="rewards-intro">
+                Pick something you like. A grown-up will check your choice.
               </p>
               <div className="catalogue-grid">
                 {s.rewards.map((r) => (
                   <section className="card job-card" key={r.id}>
-                    <Gift size={28} />
-                    <span className="badge">{money(r.cost)}</span>
+                    <div className="job-symbol">
+                      <Gift size={28} />
+                      <span className="badge">{money(r.cost)}</span>
+                    </div>
                     <h3>{r.title}</h3>
                     <Button
                       secondary
@@ -1434,23 +1640,74 @@ function Dashboard({
                         })
                       }
                     >
-                      {available < r.cost
-                        ? `Save ${money(r.cost - available)} more`
-                        : "Ask for this reward"}
+                      {s.redemptions.some(
+                        (x) =>
+                          x.member_id === member.id &&
+                          x.reward_id === r.id &&
+                          x.status === "requested",
+                      )
+                        ? "Waiting for a grown-up"
+                        : available < r.cost
+                          ? `Save ${money(r.cost - available)} more`
+                          : "Ask for this"}
                     </Button>
                   </section>
                 ))}
               </div>
-              <section className="card">
-                <h2>My reward requests</h2>
-                {s.redemptions
-                  .filter((r) => r.member_id === member.id)
-                  .map((r) => (
-                    <p key={r.id}>
-                      {r.title} · {r.status}
-                    </p>
-                  ))}
-              </section>
+              <details className="card child-details reward-requests">
+                <summary>
+                  <Gift size={24} aria-hidden="true" />
+                  <span>Rewards I’ve asked for</span>
+                  <ChevronRight
+                    className="details-chevron"
+                    size={22}
+                    aria-hidden="true"
+                  />
+                </summary>
+                {!s.redemptions.some((r) => r.member_id === member.id) && (
+                  <p>No requests yet. Pick a reward above!</p>
+                )}
+                <ul className="reward-request-list">
+                  {s.redemptions
+                    .filter((r) => r.member_id === member.id)
+                    .map((r) => {
+                      const approved =
+                        r.status === "approved" || r.status === "fulfilled";
+                      const waiting = r.status === "requested";
+                      const StatusIcon = approved
+                        ? ShieldCheck
+                        : waiting
+                          ? Clock
+                          : Heart;
+                      return (
+                        <li key={r.id}>
+                          <Gift
+                            className="reward-request-gift"
+                            size={24}
+                            aria-hidden="true"
+                          />
+                          <strong>{r.title}</strong>
+                          <span
+                            className={
+                              approved
+                                ? "reward-request-status approved"
+                                : "reward-request-status"
+                            }
+                          >
+                            <StatusIcon size={24} aria-hidden="true" />
+                            <span>
+                              {approved
+                                ? "Approved!"
+                                : waiting
+                                  ? "Waiting"
+                                  : "Ask a grown-up"}
+                            </span>
+                          </span>
+                        </li>
+                      );
+                    })}
+                </ul>
+              </details>
             </>
           )}
           {tab === "gaming" && (
@@ -1460,15 +1717,14 @@ function Dashboard({
               act={act}
               busy={busy}
               parent={parent}
+              onToday={() => setTab("home")}
             />
           )}
           {tab === "history" && (
             <section className="card">
-              <h2>Earned, saved and chosen</h2>
+              <h2>My credits</h2>
               {history.length === 0 && (
-                <p>
-                  No credit movements yet. Your story starts with small steps.
-                </p>
+                <p>No credits yet. Start with your chores!</p>
               )}
               {history.map((l) => (
                 <div className="list-row" key={l.id}>
@@ -1710,6 +1966,44 @@ function Dashboard({
     </div>
   );
 }
+function CreditsLoading({
+  error = false,
+  onRetry,
+}: {
+  error?: boolean;
+  onRetry?: () => void;
+}) {
+  return (
+    <main className="credits-loading" aria-busy={!error}>
+      <div className="credits-loading-content">
+        <RefreshCw
+          className={error ? "loading-symbol" : "loading-symbol spinning"}
+          size={44}
+          aria-hidden="true"
+        />
+        <div role={error ? undefined : "status"}>
+          <h1>Loading your family credits</h1>
+          <p>
+            {error
+              ? "Couldn’t load your credits. Check your connection and try again."
+              : "Just a moment…"}
+          </p>
+        </div>
+        {error && (
+          <div className="actions">
+            <Button onClick={onRetry}>Try again</Button>
+            <Button
+              secondary
+              onClick={() => void sb?.auth.signOut({ scope: "local" })}
+            >
+              Sign out
+            </Button>
+          </div>
+        )}
+      </div>
+    </main>
+  );
+}
 function App() {
   const actionLock = useRef(false);
   const [showProfiles, setShowProfiles] = useState(true);
@@ -1820,7 +2114,15 @@ function App() {
       setMessage(
         op === "onboard"
           ? "Your household is ready. Welcome to Family Credits."
-          : "Saved. Your household is up to date.",
+          : s?.me?.role === "child"
+            ? op === "submit_job"
+              ? "Finished! Ask a grown-up to check."
+              : ["request_job", "request_reward", "request_session"].includes(
+                    op,
+                  )
+                ? "Sent! Wait for a grown-up to check."
+                : "Saved."
+            : "Saved. Your household is up to date.",
       );
       await reload();
       return data as Payload;
@@ -1858,12 +2160,7 @@ function App() {
       setBusy(false);
     }
   };
-  if (!ready)
-    return (
-      <main className="narrow" role="status">
-        Opening your family space…
-      </main>
-    );
+  if (!ready) return <CreditsLoading />;
   if (!session) return <Auth notice={message} />;
   return (
     <>
@@ -1966,21 +2263,7 @@ function App() {
           connectHere={connectHere}
         />
       ) : (
-        <main className="narrow">
-          <h1>Opening your family space</h1>
-          <p>
-            {error
-              ? "The workflow setup may still need to be deployed. No demo household data is shown."
-              : "Checking your account…"}
-          </p>
-          <Button onClick={() => void reload()}>Try again</Button>
-          <Button
-            secondary
-            onClick={() => void sb?.auth.signOut({ scope: "local" })}
-          >
-            Sign out
-          </Button>
-        </main>
+        <CreditsLoading error={!!error} onRetry={() => void reload()} />
       )}
     </>
   );

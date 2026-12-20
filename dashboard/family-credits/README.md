@@ -8,8 +8,8 @@ UI and Tailwind styles isolated from existing dashboard views.
 ## Current delivery status
 
 The foundation and workflow migrations and shared-device Auth configuration
-are deployed with owner approval. The web UI is built
-locally; no new web deployment has been made. This is a substantial MVP slice,
+are deployed with owner approval. The web UI and Chores connector are published on the existing protected dashboard
+(Worker version `ec5b532a-ed3f-4cb2-91d2-fb714ad16a4b`). This is a substantial MVP slice,
 not completion of every requirement in the original specification.
 
 No family records, accounts, PINs, console allocations or credits have been
@@ -48,8 +48,7 @@ Legacy database records remain intact. Extra credit jobs are explicitly optional
 “Anyone” chores do not automatically earn credits.
 
 The Chores-to-credit approval connector is now implemented locally and tested,
-and its database migrations are applied. Worker secret upload and web publication
-await renewed Cloudflare login; the owner has authorized deployment. It reads
+and its database migrations are applied. Worker secrets and web publication are deployed with owner authorization. It reads
 existing Chores records, lets a parent choose pre-gaming requirements and approve
 the day, awards once, and updates the server's daily eligibility list. See
 `docs/chores-credit-approval.md` for the exact deployment review. Existing history

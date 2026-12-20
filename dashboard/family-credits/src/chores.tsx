@@ -1,4 +1,5 @@
 import type { FormEvent } from "react";
+import { CircleCheck } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getSupabase } from "../../js/lib/supabase.js";
@@ -169,11 +170,13 @@ export function ChoreApproval({
   memberId,
   onApproved,
   onConfigure,
+  onOpenChores,
 }: {
   snapshot: Snapshot;
   memberId: string;
   onApproved: () => void;
   onConfigure?: () => void;
+  onOpenChores?: () => void;
 }) {
   const { data, error, busy, refresh, mutate } = useChores();
   const [exemptions, setExemptions] = useState<Record<string, string>>({});
@@ -220,6 +223,76 @@ export function ChoreApproval({
       onApproved();
     }
   }
+  if (!parent)
+    return (
+      <section className="card child-chores">
+        <h2>My chores today</h2>
+        {error ? (
+          <>
+            <p role="alert">Couldn’t check your chores.</p>
+            <button className="button secondary" onClick={() => void refresh()}>
+              Try again
+            </button>
+          </>
+        ) : !data ? (
+          <p role="status">Checking your chores…</p>
+        ) : !data.configured || !child?.person || !child.requirements.length ? (
+          <p>Ask a grown-up to set up your chores.</p>
+        ) : child.approved ? (
+          <p className="child-success">
+            <CircleCheck size={26} aria-hidden="true" />
+            <span>Pre gaming chores approved. You can check gaming time.</span>
+          </p>
+        ) : (
+          <>
+            <p>
+              {applicable.length ? (
+                <>
+                  <strong>
+                    {done} of {applicable.length}
+                  </strong>{" "}
+                  chores done
+                </>
+              ) : (
+                "No required chores today."
+              )}
+            </p>
+            {applicable.length > 0 && (
+              <progress
+                value={done}
+                max={applicable.length}
+                aria-label="Required chores done"
+              />
+            )}
+            <p>
+              {child.requirements.some((r) => r.problem)
+                ? "A chore has changed. Ask a grown-up to check your chore list."
+                : canApprove
+                  ? "Ask a grown-up to approve your chores in Credits."
+                  : "1. Tick off your jobs in Chores.\n2. Ask a grown-up to check them in Credits."}
+            </p>
+            {applicable.length > 0 && (
+              <details className="child-details">
+                <summary>Which chores?</summary>
+                <ul>
+                  {applicable.map((r) => (
+                    <li key={key(r)}>
+                      {r.done ? "✓ " : "○ "}
+                      {r.title} · {slotLabel(r.slot)}
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            )}
+            {onOpenChores && (
+              <button className="button secondary" onClick={onOpenChores}>
+                Go to Chores
+              </button>
+            )}
+          </>
+        )}
+      </section>
+    );
   return (
     <section className="card chore-approval">
       <span className="eyebrow">RESPONSIBILITIES FIRST</span>

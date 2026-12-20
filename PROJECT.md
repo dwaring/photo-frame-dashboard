@@ -285,3 +285,31 @@ database tests confirm selections survive reloads and later edits. Save failures
 are visible beside the button, stale success messages clear on edits, and retry
 is available after a failure. Type/lint and dashboard build pass. No household
 selections or credits were changed by verification.
+
+
+Children’s Credits UI pass (ages 6 and 8): compact child-only headings, spacing
+and navigation; clear credit balance; two-step Chores/parent-check guidance with
+progress and an optional required-chore list. Gaming uses labelled tap choices,
+visible costs, familiar am/pm times and an explicit route back to chore review.
+The selected duration’s cost now controls the insufficient-credit disabled state.
+Pending job/reward/play messages use “waiting for a grown-up”; older inactive play
+sessions are omitted from the child gaming view and reward history is collapsible.
+Child action confirmations are shortened. Existing person colours, outlined green
+help buttons, yellow earning badges and parent approval/security rules remain.
+Typecheck, lint, 11 unit checks, whitespace check and build pass; the server key
+is absent from built assets. Physical tablet visual/interaction review remains
+manual; no browser automation or hosted publication was performed for this pass.
+
+
+On the owner’s “let’s upload the app” instruction, the complete dashboard and
+Credits connector were published to the existing protected Worker as version
+`ec5b532a-ed3f-4cb2-91d2-fb714ad16a4b`. The three Supabase connector settings
+were uploaded through stdin; the built browser scan confirms the server key is
+absent. Hosted Auth site/redirect URLs now point at the existing dashboard’s
+`/family-credits/`; nine undeclared remote properties were preserved. Database
+workflow/connector checks, 17 adapter tests and 22 dashboard regressions pass.
+The iPad is detected over USB, but no native code changed and no USB reinstall
+was needed: existing Home Kiosk 0.4 loads the hosted web update. Parent login/
+pairing in the iPad’s own WebView, explicit switch from local to hosted Chores
+history and on-device layout/numeric-keyboard verification remain owner actions.
+No family requirements, credit awards or Chores history were modified by deploy.

@@ -90,3 +90,35 @@ describe("authoritative daily eligibility", () => {
     expect(hasDailyApproval(s, "child")).toBe(false);
   });
 });
+
+import { clockLabel, eligibility } from "./domain";
+describe("instructions for young readers", () => {
+  it("uses familiar am/pm play times, including noon and midnight", () => {
+    expect(clockLabel("16:00:00")).toBe("4pm");
+    expect(clockLabel("19:30:00")).toBe("7:30pm");
+    expect(clockLabel("12:00:00")).toBe("12pm");
+    expect(clockLabel("00:05:00")).toBe("12:05am");
+  });
+  it("clearly distinguishes waiting for approval from an approved play window", () => {
+    const s = {
+      today: "2026-12-20",
+      daily_approvals: [],
+      restrictions: [],
+      exceptions: [],
+      rules: {
+        free_days: [],
+        window_start: "16:00:00",
+        window_end: "19:00:00",
+      },
+    } as unknown as Snapshot;
+    const playTime = Date.parse("2026-12-20T06:00:00Z");
+    expect(eligibility(s, "child", playTime)).toBe(
+      "Waiting for a grown-up to approve today’s chores.",
+    );
+    s.daily_approvals = ["child"];
+    expect(eligibility(s, "child", playTime)).toContain("Chores approved!");
+    expect(
+      eligibility(s, "child", Date.parse("2026-12-20T00:00:00Z")),
+    ).toContain("4pm–7pm");
+  });
+});

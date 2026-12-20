@@ -1,8 +1,8 @@
 # Chores → daily credit approval
 
 Implemented and tested. Migrations `20261220001001` and `20261220004144` are
-applied to the hosted Supabase project with owner authorization. Worker secret
-upload and web publication are awaiting renewed Cloudflare login. The second
+applied to the hosted Supabase project with owner authorization. Worker secrets and web publication are deployed as version
+`ec5b532a-ed3f-4cb2-91d2-fb714ad16a4b` to the existing protected dashboard. The second
 migration preserves legacy named checkmarks that lack optional attribution metadata.
 
 ## Household flow
@@ -72,7 +72,7 @@ The hosted key belongs in a Worker secret, never a `VITE_` variable or browser
 config. URL and publishable key are passed separately. Built browser assets are
 scanned for the actual server key without printing it.
 
-## Deployment status — owner authorized
+## Deployment status — applied and published
 
 - Applied `20261220001001_todoist_chore_credit_approval.sql` and the tested
   `20261220004144_preserve_named_chore_checkmarks.sql` compatibility follow-up,
@@ -119,3 +119,13 @@ household lock and constraints implement that protection; a hosted concurrency
 check remains desirable before production readiness. Headless/browser and physical
 iOS visual tests are not claimed: browser automation still needs an explicit
 exception to AGENTS.md. No household records are mutated by these tests.
+
+
+Deployment verified on 2026-12-20: Worker upload succeeded, the existing R2 and
+ASSETS bindings remain, and the build scan found no server key in browser assets.
+The exact hosted `/family-credits/` Auth redirect and site URL are applied; nine
+undeclared remote settings were retained. No native wrapper update is needed for
+this web release. Authenticated iPad rendering, PIN keyboard and hosted-source
+configuration/approval remain manual device checks. Local and hosted Chores
+checkmarks remain separate; a parent must explicitly select the hosted source
+before using it for new tablet approvals.
